@@ -1,0 +1,30 @@
+name: 関税表を取得
+
+on:
+  schedule:
+    - cron: "30 20 * * *"   # 毎日 日本時間 朝5時30分（GitHub は混み具合で少し遅れることがある）
+  workflow_dispatch: {}      # 「Run workflow」ボタンで手動でも動かせる
+
+permissions:
+  contents: write            # hts.json と status.json をこのリポジトリに保存するため
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 関税表を読む
+        run: python3 fetch_hts.py
+
+      - name: 保存する
+        run: |
+          git config user.name "hts-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "関税表を確認 $(date -u +%Y-%m-%d)" || echo "変化なし"
+          git push
+
+      - name: 読めなかったときは失敗にする（GitHub からメールが届く）
+        run: python3 -c "import json,sys; s=json.load(open('status.json')); sys.exit(0 if s['ok'] else 1)"
